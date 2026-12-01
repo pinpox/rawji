@@ -39,12 +39,17 @@ live recipe previews rendered by the camera engine.
 
 ## Usage
 
-Basic Conversion, uses the camera's default settings from when the photo was
-taken:
+Basic conversion:
 
 ```bash
 rawji input.RAF output.jpg
 ```
+
+On bodies with a 605-byte camera profile (X-T30) settings you don't pass
+keep their as-shot values (film simulation, WB shift, tone, …). Other
+bodies still use fixed defaults (Provia, no WB shift, …) until their
+profile layout is verified; `rawji input.RAF out.jpg --dump-profile`
+prints it, please share the output in an issue.
 
 Apply a complete Fujifilm Recipe (Reggie's Portra):
 

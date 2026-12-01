@@ -26,6 +26,12 @@ PROFILE_SIZE_STANDARD = 632  # 0x201 (513) + 29*4 (116) = 629, round to 632
 NUM_PARAMS = 29
 PROFILE_PARAMS_OFFSET = 0x201  # Standard format offset (513)
 
+# Profile sizes whose slot order is verified to match PARAM_INDEX, so the
+# as-shot values can be reused (605: X-T30). Other bodies may return a
+# different order (cf. fudge's fp.h layout in fuji_enums.PROFILE_PARAM_INDEX)
+# and keep the fixed defaults until a dump from one confirms the layout.
+AS_SHOT_PROFILE_SIZES = {605}
+
 # Parameter value encoding (from fp.h)
 # Tone parameters use value * 10 encoding:
 #   +4 → 40 (FP_PLUS_4)
@@ -154,9 +160,9 @@ def create_profile_from_camera(
     """
     Create 628-byte standard format profile from camera's profile + changes
 
-    Slots the camera's profile carries keep their as-shot values; the
-    defaults below only fill slots it lacks (or all of them for an empty
-    profile).
+    For profile sizes in AS_SHOT_PROFILE_SIZES, slots the camera's profile
+    carries keep their as-shot values; the defaults below fill the rest.
+    Any other profile gets the defaults only.
 
     Args:
         camera_profile: Profile the camera returned for the loaded RAF
@@ -235,11 +241,9 @@ def create_profile_from_camera(
             encoded_changes['NoiseReduction']
         )
 
-    params = {
-        **default_params,
-        **read_raw_params(camera_profile),
-        **encoded_changes,
-    }
+    as_shot = (read_raw_params(camera_profile)
+               if len(camera_profile) in AS_SHOT_PROFILE_SIZES else {})
+    params = {**default_params, **as_shot, **encoded_changes}
 
     # Write parameters at offset 0x201
     for i in range(NUM_PARAMS):
