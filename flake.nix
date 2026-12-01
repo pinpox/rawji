@@ -58,6 +58,7 @@
           ];
 
           shellHook = ''
+            export PYTHONPATH="$PWD/src''${PYTHONPATH:+:$PYTHONPATH}"
             echo "Rawji - Fujifilm RAW Conversion Tool development environment"
             echo "Run: python -m rawji <args> to test the tool"
           '';
