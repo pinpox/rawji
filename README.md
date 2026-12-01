@@ -228,3 +228,9 @@ Special thanks to:
 - **petabyt** - For fudge and extensive PTP research
 - **gphoto2 team** - For PTP protocol implementation
 - **Fujifilm community** - For film simulation recipes
+- **[zgrimz/fujifilm-ptp-reference](https://github.com/zgrimz/fujifilm-ptp-reference)** -
+  For its evidence-tagged protocol reference, which led to several fixes
+  (dynamic range cap, leftover outputs, IOPCode, monochrome ranges)
+- **[ILFforever/fujifilm-ptp-recipes](https://github.com/ILFforever/fujifilm-ptp-recipes)** -
+  For decoding X RAW Studio's per-model capability table, used for Kelvin
+  support
