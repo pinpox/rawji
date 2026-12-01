@@ -14,7 +14,7 @@ Based on: docs/fudge/lib/fp/src/d185.c and docs/fudge/lib/fp/src/fp.h
 import struct
 from typing import Dict, Optional
 
-from .fuji_enums import FileType, LensModulationOpt
+from .fuji_enums import FileType, LensModulationOpt, WhiteBalance
 
 _FILE_TYPE_CODES = {int(member) for member in FileType}
 
@@ -243,6 +243,14 @@ def create_profile_from_camera(
 
     as_shot = (read_raw_params(camera_profile)
                if len(camera_profile) in AS_SHOT_PROFILE_SIZES else {})
+    if as_shot and 'WhiteBalance' in changes:
+        # WBShootCond picks the WB source: 1 = the RAF's as-shot WB,
+        # 2 = the WhiteBalance slot. As-shot profiles carry 1, which would
+        # silently ignore a requested WB mode.
+        encoded_changes.setdefault(
+            'WBShootCond',
+            1 if changes['WhiteBalance'] == WhiteBalance.AsShot else 2,
+        )
     params = {**default_params, **as_shot, **encoded_changes}
 
     # Write parameters at offset 0x201
