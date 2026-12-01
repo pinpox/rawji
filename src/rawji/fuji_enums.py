@@ -549,6 +549,7 @@ FUJIFILM_CAMERA_PIDS = [
     0x02E3,  # X-T30
     0x02E5,  # X100V
     0x02E7,  # X-T4
+    0x02F7,  # X-S20
     0x0313,  # X-E5
     # Add more as discovered
 ]

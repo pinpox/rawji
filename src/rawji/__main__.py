@@ -17,7 +17,7 @@ import sys
 import argparse
 from pathlib import Path
 
-from .fuji_usb import FujiCamera
+from .fuji_usb import FujiCamera, RafRejectedError, raf_camera_model
 from .fuji_profile import (
     create_profile_from_camera, validate_params, read_iopcode, is_xprocessor5,
 )
@@ -436,7 +436,17 @@ Requirements:
             camera.send_raf(str(input_path))
 
             # Get current profile from camera
-            original_profile = camera.get_profile()
+            try:
+                original_profile = camera.get_profile()
+            except RafRejectedError as e:
+                with input_path.open('rb') as f:
+                    model = raf_camera_model(f.read(64))
+                print(f"\n[-] The camera rejected {input_path.name} ({e}).")
+                print("    It only converts RAFs shot by this same camera "
+                      "body" + (f"; this one was shot on {model}."
+                                if model else ", and this file is not a "
+                                "Fujifilm RAF."))
+                return 1
             print(f"[+] Camera returned {len(original_profile)}-byte profile")
 
             # Pre-XProcessor5 bodies honor only the Kelvin presets and fall
