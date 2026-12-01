@@ -131,8 +131,8 @@ class WhiteBalance(IntEnum):
     @classmethod
     def from_name(cls, name: str):
         """Convert CLI name to enum value"""
-        enum_name = name.replace('-', ' ').title().replace(' ', '')
-        return cls[enum_name]
+        members = {member.lower(): member for member in cls.__members__}
+        return cls[members[name.replace('-', '_').lower()]]
 
 
 # ==============================================================================
