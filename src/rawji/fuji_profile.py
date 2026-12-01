@@ -25,6 +25,7 @@ _FILE_TYPE_CODES = {int(member) for member in FileType}
 PROFILE_SIZE_STANDARD = 632  # 0x201 (513) + 29*4 (116) = 629, round to 632
 NUM_PARAMS = 29
 PROFILE_PARAMS_OFFSET = 0x201  # Standard format offset (513)
+DEFAULT_IOPCODE = "FF159502"  # X-T30; used when the camera's isn't readable
 
 # Parameter value encoding (from fp.h)
 # Tone parameters use value * 10 encoding:
@@ -73,8 +74,8 @@ def decode_noise_reduction(code: int) -> int:
     """Decode a d185 noise-reduction code to a level (0 if unrecognised)"""
     return _NOISE_REDUCTION_LEVELS.get(code, 0)
 
-def read_iopcode(profile: bytes) -> Optional[int]:
-    """Read the IOPCode (processor id) from a profile header, or None."""
+def read_iopcode_string(profile: bytes) -> Optional[str]:
+    """Read the IOPCode string (e.g. 'FF159502') from a profile header."""
     if len(profile) <= 3:
         return None
     char_count = profile[2]
@@ -88,8 +89,13 @@ def read_iopcode(profile: bytes) -> Optional[int]:
         if code == 0:
             break
         chars.append(chr(code))
+    return ''.join(chars) or None
+
+def read_iopcode(profile: bytes) -> Optional[int]:
+    """Read the IOPCode (processor id) from a profile header, or None."""
+    iopcode = read_iopcode_string(profile)
     try:
-        return int(''.join(chars), 16)
+        return int(iopcode, 16) if iopcode else None
     except ValueError:
         return None
 
@@ -160,7 +166,7 @@ TONE_PARAMS = {
 def create_profile_from_camera(
     camera_profile: bytes,
     changes: Dict[str, int],
-    iopcode: str = "FF159502"
+    iopcode: Optional[str] = None
 ) -> bytes:
     """
     Create 628-byte standard format profile from camera's profile + changes
@@ -168,11 +174,17 @@ def create_profile_from_camera(
     Args:
         camera_profile: Original profile from camera (for extracting base values)
         changes: Parameter changes (user-friendly values, will be encoded)
-        iopcode: Camera IOPCode (default: FF159502 for X-T30)
+        iopcode: Camera IOPCode; by default the one in camera_profile, as X RAW
+            Studio writes it, else FF159502 (X-T30)
 
     Returns:
         628-byte standard format profile ready to send to camera
     """
+    if iopcode is None:
+        iopcode = read_iopcode_string(camera_profile)
+        if not (iopcode and iopcode.isalnum() and len(iopcode) <= 16):
+            iopcode = DEFAULT_IOPCODE
+
     # Create buffer
     profile = bytearray(PROFILE_SIZE_STANDARD)
 
@@ -266,7 +278,7 @@ def create_profile_simple(
     shadows: int = 0,
     color: int = 0,
     sharpness: int = 0,
-    iopcode: str = "FF159502"
+    iopcode: str = DEFAULT_IOPCODE
 ) -> bytes:
     """
     Create profile with simple parameters
