@@ -18,11 +18,14 @@ import argparse
 from pathlib import Path
 
 from .fuji_usb import FujiCamera
-from .fuji_profile import create_profile_from_camera, validate_params
+from .fuji_profile import (
+    create_profile_from_camera, validate_params, read_iopcode, is_xprocessor5,
+)
 from .fuji_enums import (
     FilmSimulation, WhiteBalance, DynamicRange,
     GrainEffect, GrainEffectSize, ChromeEffect, ColorChromeBlue,
     FileType, CONTAINER_SUFFIX, detect_container, grain_effect_code,
+    nearest_color_temp, validate_color_temp,
 )
 
 
@@ -334,6 +337,18 @@ Requirements:
             changes['WBShiftB'] = args.wb_shift_b
             print(f"WB Shift B: {args.wb_shift_b:+d}")
 
+        # WB color temperature
+        if args.wb_temp is not None:
+            if args.white_balance != 'temperature':
+                print("[-] --wb-temp requires --white-balance=temperature")
+                return 1
+            try:
+                changes['WBColorTemp'] = validate_color_temp(args.wb_temp)
+            except ValueError as e:
+                print(f"[-] {e}")
+                return 1
+            print(f"WB Temperature: {args.wb_temp} K")
+
         # Dynamic range
         if args.dynamic_range:
             dr = DynamicRange.from_percent(args.dynamic_range)
@@ -400,10 +415,22 @@ Requirements:
             original_profile = camera.get_profile()
             print(f"[+] Camera returned {len(original_profile)}-byte profile")
 
+            # Pre-XProcessor5 bodies honor only the Kelvin presets and fall
+            # back to the coolest for anything else, so snap to the nearest.
+            file_changes = changes
+            kelvin = changes.get('WBColorTemp')
+            iopcode = read_iopcode(original_profile)
+            if kelvin is not None and not (iopcode and is_xprocessor5(iopcode)):
+                snapped = nearest_color_temp(kelvin)
+                if snapped != kelvin:
+                    print(f"[*] WB Temperature snapped to camera preset: "
+                          f"{kelvin} K -> {snapped} K")
+                file_changes = {**changes, 'WBColorTemp': snapped}
+
             # Create 628-byte standard format profile
             # This works for ALL cameras including X-T30!
             print("[*] Creating 628-byte standard format profile...")
-            modified_profile = create_profile_from_camera(original_profile, changes)
+            modified_profile = create_profile_from_camera(original_profile, file_changes)
             print(f"[+] Profile created: {len(modified_profile)} bytes")
 
             # Send profile
