@@ -136,13 +136,15 @@ Requirements:
         '--mono-wc',
         type=int,
         metavar='N',
-        help='Mono warm-cool, B&W sims (+-9 gen4, +-18 XProcessor5)'
+        help='Mono warm-cool, Monochrome/ACROS sims (+-9 on X-T3/X-T30, '
+             '+-18 from X-Pro3/X-T4 on)'
     )
     parser.add_argument(
         '--mono-mg',
         type=int,
         metavar='N',
-        help='Mono magenta-green, B&W sims, XProcessor5 only (+-18)'
+        help='Mono magenta-green, Monochrome/ACROS sims (+-18; not on '
+             'X-T3/X-T30)'
     )
 
     # White balance

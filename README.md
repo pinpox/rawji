@@ -145,11 +145,18 @@ presets, so rawji rounds to the nearest one.
 | `--wb-shift-r`    | -9 to +9          | WB shift, red-cyan axis       |
 | `--wb-shift-b`    | -9 to +9          | WB shift, blue-yellow axis    |
 | `--wb-temp`       | 2500 to 10000 K   | Kelvin (needs `temperature`)  |
-| `--mono-wc`       | ±9 gen4 / ±18 XProc5 | Mono warm-cool (B&W sims)  |
-| `--mono-mg`       | ±18 XProc5   | Mono magenta-green (B&W sims)      |
+| `--mono-wc`       | ±9 / ±18 (see below) | Mono warm-cool (Monochrome/ACROS sims) |
+| `--mono-mg`       | ±18 (see below)   | Mono magenta-green (Monochrome/ACROS sims) |
 | `--thumbnail`     | flag              | Small fast preview (~40 KB)   |
 | `--file-type`     | jpeg/tiff-8bit/tiff-16bit/heif | Output format    |
 | `--clear-leftovers` | flag            | Delete outputs an interrupted run left on the camera |
+
+Monochrome toning (`--mono-wc`, `--mono-mg`) applies to the Monochrome and
+ACROS simulations and their filter variants. The X-T3, X-T30 and GFX100
+(before firmware 4.00) have only the warm–cool axis, from -9 to +9. The X-Pro3,
+X100V, X-T4, X-S10 and later bodies have both axes, from -18 to +18 where
+tested (X-T50, X-H2, X-S10, GFX100S); the later GFX models also have both
+axes ([fujifilm-ptp-reference](https://github.com/zgrimz/fujifilm-ptp-reference/blob/main/docs/03-encodings.md#0xd193--0xd194-monochromatic-color)).
 
 If a conversion is interrupted (Ctrl-C, timeout, crash), its output can stay
 on the camera and make it answer every new conversion with "busy" (`0x2019`),
