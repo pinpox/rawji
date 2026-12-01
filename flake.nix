@@ -13,7 +13,7 @@
 
         rawji = pkgs.python3Packages.buildPythonApplication {
           pname = "rawji";
-          version = "1.1.1";
+          version = "1.1.2";
           format = "pyproject";
 
           src = ./.;
