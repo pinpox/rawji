@@ -30,6 +30,23 @@ MAX_CONTAINER_SIZE = 1024 * 1024 * 1024
 # Size of one bulk IN/OUT read or write, in bytes.
 USB_CHUNK_SIZE = 512 * 1024
 
+# RAF header: 16-byte magic, 4-byte format version, 8-byte camera ID, then
+# the camera model as a NUL-padded 32-byte string.
+RAF_MODEL_OFFSET = 28
+RAF_MODEL_LENGTH = 32
+
+
+class RafRejectedError(IOError):
+    """The camera refused to process the uploaded RAF."""
+
+
+def raf_camera_model(raf_data: bytes) -> Optional[str]:
+    """Camera model from a RAF header, or None if it isn't a RAF."""
+    if not raf_data.startswith(b'FUJIFILMCCD-RAW'):
+        return None
+    model = raf_data[RAF_MODEL_OFFSET:RAF_MODEL_OFFSET + RAF_MODEL_LENGTH]
+    return model.split(b'\0', 1)[0].decode('ascii', 'replace').strip() or None
+
 
 # ==============================================================================
 # PTP Container Structure (USB variant)
@@ -479,6 +496,12 @@ class FujiCamera:
             [PTP_DPC_FUJI_RawConvProfile]
         )
 
+        if code == PTPResponseCode.GeneralError:
+            # Returned when the camera did not accept the uploaded RAF, e.g.
+            # one shot by a different body (see README).
+            raise RafRejectedError(
+                f"GetDevicePropValue(0xD185) failed: 0x{code:04X}"
+            )
         if code != PTPResponseCode.OK:
             raise IOError(f"GetDevicePropValue(0xD185) failed: 0x{code:04X}")
 
