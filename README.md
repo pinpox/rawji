@@ -28,6 +28,20 @@ live recipe previews rendered by the camera engine.
 - **PyUSB**: USB library for Python
 - **Operating System**: Linux (tested), macOS (should work), Windows (untested)
 
+## Installation
+
+With Nix:
+
+```bash
+nix run github:pinpox/rawji -- input.RAF output.jpg
+```
+
+With pip:
+
+```bash
+pip install git+https://github.com/pinpox/rawji
+```
+
 ## Camera Setup
 
 1. Turn on your Fujifilm camera
