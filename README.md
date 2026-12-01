@@ -13,7 +13,7 @@ exposure, tone curve, and more!
 - **All Film Simulations** - Provia, Velvia, Acros, Classic Chrome, Eterna, and more
 - **Complete Tone Control** - Sharpness, Highlights, Shadows, Color/Saturation
 - **Exposure Adjustment** - -2.0 to +3.0 EV in 1/3 stops (honored range)
-- **Dynamic Range** - DR100, DR200, DR400
+- **Dynamic Range** - DR100, DR200, DR400, up to the DR the photo was shot with
 - **White Balance** - Full control including temperature and RGB shift
 
 ## GUI
@@ -27,6 +27,20 @@ live recipe previews rendered by the camera engine.
 - **Python**: 3.7 or newer
 - **PyUSB**: USB library for Python
 - **Operating System**: Linux (tested), macOS (should work), Windows (untested)
+
+## Installation
+
+With Nix:
+
+```bash
+nix run github:pinpox/rawji -- input.RAF output.jpg
+```
+
+With pip:
+
+```bash
+pip install git+https://github.com/pinpox/rawji
+```
 
 ## Camera Setup
 
@@ -107,38 +121,54 @@ rawji *.RAF converted/ --film-sim=velvia --grain=weak
 - `custom1` / `custom2` / `custom3` - Custom presets measured on the camera
 
 Any preset can be fine-tuned with `--wb-shift-r` and `--wb-shift-b`. The
-manual `temperature` mode honors only the camera's Kelvin presets on
-older bodies, but any value from 2500 to 10000 K on XProcessor5 bodies.
+manual `temperature` mode takes any value from 2500 to 10000 K (in 10 K steps)
+on newer bodies (X-Pro3, X100V, X-T4, X-S10, X-E4, X-T30 II and later, GFX100S
+and later). Older bodies (X-T3, X-T30, X-H1, X100F, …) honor only 31 Kelvin
+presets, so rawji rounds to the nearest one.
 
 ### Parameter Reference
 
-| Parameter             | Range                          | Description                                         |
-|-----------------------|--------------------------------|-----------------------------------------------------|
-| `--film-sim`          | See above                      | Film simulation mode                                |
-| `--exposure`          | -2.0 to +3.0                   | Exposure bias in EV (1/3 stops)                     |
-| `--highlights`        | -2 to +4                       | Highlight tone adjustment                           |
-| `--shadows`           | -2 to +4                       | Shadow tone (X-T30: -2 to +4)                       |
-| `--sharpness`         | -4 to +4                       | Sharpness (-4=soft, +4=hard)                        |
-| `--color`             | -4 to +4                       | Color saturation/intensity                          |
-| `--nr`                | -4 to +4                       | Noise reduction                                     |
-| `--clarity`           | -5 to +5                       | Clarity (newer bodies only)                         |
-| `--grain`             | off/weak/strong                | Film grain effect                                   |
-| `--grain-size`        | small/large                    | Grain size                                          |
-| `--color-chrome`      | off/weak/strong                | Color chrome effect                                 |
-| `--color-chrome-blue` | off/weak/strong                | Color chrome FX blue                                |
-| `--smooth-skin`       | off/weak/strong                | Smooth skin effect                                  |
-| `--dynamic-range`     | 100/200/400                    | Dynamic range setting                               |
-| `--d-range-priority`  | off/weak/strong                | D-Range Priority                                    |
-| `--lens-modulation`   | on/off                         | Lens Modulation Optimizer                           |
-| `--white-balance`     | See above                      | White balance mode                                  |
-| `--wb-shift-r`        | -9 to +9                       | WB shift, red-cyan axis                             |
-| `--wb-shift-b`        | -9 to +9                       | WB shift, blue-yellow axis                          |
-| `--wb-temp`           | 2500 to 10000 K                | Kelvin (needs `temperature`)                        |
-| `--mono-wc`           | ±9 gen4 / ±18 XProc5           | Mono warm-cool (B&W sims)                           |
-| `--mono-mg`           | ±18 XProc5                     | Mono magenta-green (B&W sims)                       |
-| `--thumbnail`         | flag                           | Small fast preview (~40 KB)                         |
-| `--file-type`         | jpeg/tiff-8bit/tiff-16bit/heif | Output format                                       |
-| `--dump-profile`      | flag                           | Print the camera profile for the RAF, no conversion |
+| Parameter             | Range                          | Description                                          |
+|-----------------------|--------------------------------|------------------------------------------------------|
+| `--film-sim`          | See above                      | Film simulation mode                                 |
+| `--exposure`          | -2.0 to +3.0                   | Exposure bias in EV (1/3 stops)                      |
+| `--highlights`        | -2 to +4                       | Highlight tone adjustment                            |
+| `--shadows`           | -2 to +4                       | Shadow tone (X-T30: -2 to +4)                        |
+| `--sharpness`         | -4 to +4                       | Sharpness (-4=soft, +4=hard)                         |
+| `--color`             | -4 to +4                       | Color saturation/intensity                           |
+| `--nr`                | -4 to +4                       | Noise reduction                                      |
+| `--clarity`           | -5 to +5                       | Clarity (newer bodies only)                          |
+| `--grain`             | off/weak/strong                | Film grain effect                                    |
+| `--grain-size`        | small/large                    | Grain size                                           |
+| `--color-chrome`      | off/weak/strong                | Color chrome effect                                  |
+| `--color-chrome-blue` | off/weak/strong                | Color chrome FX blue                                 |
+| `--smooth-skin`       | off/weak/strong                | Smooth skin effect                                   |
+| `--dynamic-range`     | 100/200/400                    | Dynamic range, max as-shot DR                        |
+| `--d-range-priority`  | off/weak/strong                | D-Range Priority                                     |
+| `--lens-modulation`   | on/off                         | Lens Modulation Optimizer                            |
+| `--white-balance`     | See above                      | White balance mode                                   |
+| `--wb-shift-r`        | -9 to +9                       | WB shift, red-cyan axis                              |
+| `--wb-shift-b`        | -9 to +9                       | WB shift, blue-yellow axis                           |
+| `--wb-temp`           | 2500 to 10000 K                | Kelvin (needs `temperature`)                         |
+| `--mono-wc`           | ±9 / ±18 (see below)           | Mono warm-cool (Monochrome/ACROS sims)               |
+| `--mono-mg`           | ±18 (see below)                | Mono magenta-green (Monochrome/ACROS sims)           |
+| `--thumbnail`         | flag                           | Small fast preview (~40 KB)                          |
+| `--file-type`         | jpeg/tiff-8bit/tiff-16bit/heif | Output format                                        |
+| `--clear-leftovers`   | flag                           | Delete outputs an interrupted run left on the camera |
+| `--dump-profile`      | flag                           | Print the camera profile for the RAF, no conversion  |
+
+Monochrome toning (`--mono-wc`, `--mono-mg`) applies to the Monochrome and
+ACROS simulations and their filter variants. The X-T3, X-T30 and GFX100
+(before firmware 4.00) have only the warm–cool axis, from -9 to +9. The X-Pro3,
+X100V, X-T4, X-S10 and later bodies have both axes, from -18 to +18 where
+tested (X-T50, X-H2, X-S10, GFX100S); the later GFX models also have both
+axes ([fujifilm-ptp-reference](https://github.com/zgrimz/fujifilm-ptp-reference/blob/main/docs/03-encodings.md#0xd193--0xd194-monochromatic-color)).
+
+If a conversion is interrupted (Ctrl-C, timeout, crash), its output can stay
+on the camera and make it answer every new conversion with "busy" (`0x2019`),
+even after reconnecting. `--clear-leftovers` deletes such outputs before
+converting. It only deletes JPEG/TIFF objects and keeps anything else; on the
+X-T30, photos on the memory card aren't listed in this USB mode at all.
 
 ## Examples
 
@@ -204,3 +234,9 @@ Special thanks to:
 - **petabyt** - For fudge and extensive PTP research
 - **gphoto2 team** - For PTP protocol implementation
 - **Fujifilm community** - For film simulation recipes
+- **[zgrimz/fujifilm-ptp-reference](https://github.com/zgrimz/fujifilm-ptp-reference)** -
+  For its evidence-tagged protocol reference, which led to several fixes
+  (dynamic range cap, leftover outputs, IOPCode, monochrome ranges)
+- **[ILFforever/fujifilm-ptp-recipes](https://github.com/ILFforever/fujifilm-ptp-recipes)** -
+  For decoding X RAW Studio's per-model capability table, used for Kelvin
+  support

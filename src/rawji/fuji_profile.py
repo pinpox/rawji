@@ -25,6 +25,7 @@ _FILE_TYPE_CODES = {int(member) for member in FileType}
 PROFILE_SIZE_STANDARD = 632  # 0x201 (513) + 29*4 (116) = 629, round to 632
 NUM_PARAMS = 29
 PROFILE_PARAMS_OFFSET = 0x201  # Standard format offset (513)
+DEFAULT_IOPCODE = "FF159502"  # X-T30; used when the camera's isn't readable
 
 # Profile sizes whose slot order is verified to match PARAM_INDEX, so the
 # as-shot values can be reused (605: X-T30). Other bodies may return a
@@ -79,8 +80,8 @@ def decode_noise_reduction(code: int) -> int:
     """Decode a d185 noise-reduction code to a level (0 if unrecognised)"""
     return _NOISE_REDUCTION_LEVELS.get(code, 0)
 
-def read_iopcode(profile: bytes) -> Optional[int]:
-    """Read the IOPCode (processor id) from a profile header, or None."""
+def read_iopcode_string(profile: bytes) -> Optional[str]:
+    """Read the IOPCode string (e.g. 'FF159502') from a profile header."""
     if len(profile) <= 3:
         return None
     char_count = profile[2]
@@ -94,14 +95,30 @@ def read_iopcode(profile: bytes) -> Optional[int]:
         if code == 0:
             break
         chars.append(chr(code))
+    return ''.join(chars) or None
+
+def read_iopcode(profile: bytes) -> Optional[int]:
+    """Read the IOPCode (processor id) from a profile header, or None."""
+    iopcode = read_iopcode_string(profile)
     try:
-        return int(''.join(chars), 16)
+        return int(iopcode, 16) if iopcode else None
     except ValueError:
         return None
 
-def is_xprocessor5(iopcode: int) -> bool:
-    """Whether an IOPCode identifies an XProcessor5 body."""
-    return (iopcode & 0x00FFFF00) == 0x00179500
+def read_as_shot_dynamic_range(profile: bytes) -> Optional[int]:
+    """
+    Dynamic range (100/200/400) the camera reports for the loaded RAF.
+
+    The DynamicRange slot sits at the same offset in every body's profile
+    (fujifilm-ptp-reference, ch. 6); a DR Auto shot reports the DR the
+    camera chose. Returns None if the slot is missing or holds anything else.
+    """
+    index = PARAM_INDEX['DynamicRange']
+    offset = PROFILE_PARAMS_OFFSET + index * 4
+    if len(profile) < offset + 4 or struct.unpack_from('<H', profile, 0)[0] <= index:
+        return None
+    value = struct.unpack_from('<i', profile, offset)[0]
+    return value if value in (100, 200, 400) else None
 
 # ==============================================================================
 # Profile Parameter Indices (Standard Format)
@@ -155,7 +172,7 @@ TONE_PARAMS = {
 def create_profile_from_camera(
     camera_profile: bytes,
     changes: Dict[str, int],
-    iopcode: str = "FF159502"
+    iopcode: Optional[str] = None
 ) -> bytes:
     """
     Create 628-byte standard format profile from camera's profile + changes
@@ -167,11 +184,17 @@ def create_profile_from_camera(
     Args:
         camera_profile: Profile the camera returned for the loaded RAF
         changes: Parameter changes (user-friendly values, will be encoded)
-        iopcode: Camera IOPCode (default: FF159502 for X-T30)
+        iopcode: Camera IOPCode; by default the one in camera_profile, as X RAW
+            Studio writes it, else FF159502 (X-T30)
 
     Returns:
         628-byte standard format profile ready to send to camera
     """
+    if iopcode is None:
+        iopcode = read_iopcode_string(camera_profile)
+        if not (iopcode and iopcode.isalnum() and len(iopcode) <= 16):
+            iopcode = DEFAULT_IOPCODE
+
     # Create buffer
     profile = bytearray(PROFILE_SIZE_STANDARD)
 
@@ -203,7 +226,7 @@ def create_profile_from_camera(
         'ImageSize': 0x7,        # L 3:2
         'ImageQuality': 0x2,     # Fine
         'ExposureBias': 0,
-        'DynamicRange': 0x1,     # DR100
+        'DynamicRange': 100,     # DR100
         'WideDRange': 0,
         'FilmSimulation': 0x1,   # Provia (default)
         'GrainEffect': 0,
@@ -274,7 +297,7 @@ def create_profile_simple(
     shadows: int = 0,
     color: int = 0,
     sharpness: int = 0,
-    iopcode: str = "FF159502"
+    iopcode: str = DEFAULT_IOPCODE
 ) -> bytes:
     """
     Create profile with simple parameters

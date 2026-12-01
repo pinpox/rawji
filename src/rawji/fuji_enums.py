@@ -48,6 +48,7 @@ class PTPResponseCode(IntEnum):
     InvalidStorageID = 0x2008
     InvalidObjectHandle = 0x2009
     DevicePropNotSupported = 0x200A
+    DeviceBusy = 0x2019
 
 
 # ==============================================================================
@@ -131,8 +132,8 @@ class WhiteBalance(IntEnum):
     @classmethod
     def from_name(cls, name: str):
         """Convert CLI name to enum value"""
-        enum_name = name.replace('-', ' ').title().replace(' ', '')
-        return cls[enum_name]
+        members = {member.lower(): member for member in cls.__members__}
+        return cls[members[name.replace('-', '_').lower()]]
 
 
 # ==============================================================================
@@ -211,21 +212,17 @@ class ImageSize(IntEnum):
 
 class DynamicRange(IntEnum):
     """Dynamic range settings"""
-    DR100 = 0x1  # Standard (100%)
-    DR200 = 0x2  # +1 EV (200%)
-    DR400 = 0x3  # +2 EV (400%)
+    DR100 = 100  # Standard (100%)
+    DR200 = 200  # +1 EV (200%)
+    DR400 = 400  # +2 EV (400%)
 
     @classmethod
     def from_percent(cls, value: int):
         """Convert percentage (100, 200, 400) to enum"""
-        if value == 100:
-            return cls.DR100
-        elif value == 200:
-            return cls.DR200
-        elif value == 400:
-            return cls.DR400
-        else:
-            raise ValueError(f"Invalid dynamic range: {value} (must be 100, 200, or 400)")
+        try:
+            return cls(value)
+        except ValueError:
+            raise ValueError(f"Invalid dynamic range: {value} (must be 100, 200, or 400)") from None
 
 
 # ==============================================================================
@@ -444,18 +441,41 @@ def validate_color_temp(value: int) -> int:
     return value
 
 
-# The camera honors ONLY these exact Kelvin presets for Temperature WB; any
-# other value falls back to the coolest.
+# Bodies limited to Temperature WB presets honor ONLY these exact Kelvin
+# values; any other value falls back to the coolest (measured on X-T30).
 WB_KELVIN_PRESETS = (
     2500, 2550, 2650, 2700, 2800, 2850, 2950, 3000, 3100, 3200, 3300,
     3400, 3600, 3700, 3800, 4000, 4200, 4300, 4500, 4800, 5000, 5300,
     5600, 5900, 6300, 6700, 7100, 7700, 8300, 9100, 10000,
 )
 
+# Models whose Temperature WB takes any value from 2500 to 10000 K in 10 K
+# steps: WBColorTemp type "Std2" in X RAW Studio's capability table
+# (XRFC.DAT, decoded by fujifilm-ptp-recipes). Every other model, and an
+# unknown one, gets the presets, which all bodies honor. Names are
+# normalized with _normalize_model().
+ANY_KELVIN_MODELS = frozenset({
+    'GFX100II', 'GFX100RF', 'GFX100S', 'GFX100SII', 'GFX50SII',
+    'XE4', 'XE5', 'XH2', 'XH2S', 'XM5', 'XPRO3', 'XS10', 'XS20',
+    'XT30II', 'XT30III', 'XT4', 'XT5', 'XT50', 'X100V', 'X100VI',
+})
+
+
+def _normalize_model(model: str) -> str:
+    """'X-T30 II' and 'X-T30II' both become 'XT30II'."""
+    return model.upper().replace('-', '').replace(' ', '')
+
 
 def nearest_color_temp(value: int) -> int:
     """Snap a Kelvin value to the nearest preset the camera honors."""
     return min(WB_KELVIN_PRESETS, key=lambda preset: abs(preset - value))
+
+
+def color_temp_for_model(value: int, model: Optional[str]) -> int:
+    """Kelvin value a camera model honors: 10 K steps or the nearest preset."""
+    if model and _normalize_model(model) in ANY_KELVIN_MODELS:
+        return (value + 5) // 10 * 10
+    return nearest_color_temp(value)
 
 
 # ==============================================================================
@@ -512,6 +532,7 @@ FUJIFILM_CAMERA_PIDS = [
     0x02E3,  # X-T30
     0x02E5,  # X100V
     0x02E7,  # X-T4
+    0x02F7,  # X-S20
     0x0313,  # X-E5
     # Add more as discovered
 ]
