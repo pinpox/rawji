@@ -147,6 +147,13 @@ older bodies, but any value from 2500 to 10000 K on XProcessor5 bodies.
 | `--mono-mg`       | ±18 XProc5   | Mono magenta-green (B&W sims)      |
 | `--thumbnail`     | flag              | Small fast preview (~40 KB)   |
 | `--file-type`     | jpeg/tiff-8bit/tiff-16bit/heif | Output format    |
+| `--clear-leftovers` | flag            | Delete outputs an interrupted run left on the camera |
+
+If a conversion is interrupted (Ctrl-C, timeout, crash), its output can stay
+on the camera and make it answer every new conversion with "busy" (`0x2019`),
+even after reconnecting. `--clear-leftovers` deletes such outputs before
+converting. It only deletes JPEG/TIFF objects and keeps anything else; on the
+X-T30, photos on the memory card aren't listed in this USB mode at all.
 
 ## Examples
 

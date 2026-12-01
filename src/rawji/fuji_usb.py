@@ -13,7 +13,7 @@ import struct
 import time
 import usb.core
 import usb.util
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 from .fuji_enums import (
     PTPOperation,
     PTPResponseCode,
@@ -38,6 +38,21 @@ RAF_MODEL_LENGTH = 32
 
 class RafRejectedError(IOError):
     """The camera refused to process the uploaded RAF."""
+
+
+class CameraBusyError(IOError):
+    """The camera answered DeviceBusy (0x2019).
+
+    On an X-T30 this happens while an earlier conversion's output is still on
+    the camera, even in a new session; deleting it clears the state.
+    """
+
+
+# ObjectInfo formats of conversion outputs that clear_leftover_outputs() may
+# delete: EXIF/JPEG (seen on X-T30, X-T50) and TIFF (standard PTP code).
+CONVERSION_OUTPUT_FORMATS = {0x3801: 'JPEG', 0x380D: 'TIFF'}
+# ObjectInfo: 52 bytes of fixed fields, then the filename as a PTP string.
+OBJECT_INFO_FILENAME_OFFSET = 52
 
 
 def raf_camera_model(raf_data: bytes) -> Optional[str]:
@@ -130,6 +145,9 @@ class FujiCamera:
         self.transaction_id = 0
         self.timeout = 5000  # 5 seconds default
         self.max_container_size = MAX_CONTAINER_SIZE
+        # Object handles listed right before the last trigger; the result is
+        # the first handle not among them.
+        self._handles_before_trigger: set = set()
 
     def find_camera(self) -> Optional[usb.core.Device]:
         """Find Fujifilm camera on USB"""
@@ -502,6 +520,10 @@ class FujiCamera:
             raise RafRejectedError(
                 f"GetDevicePropValue(0xD185) failed: 0x{code:04X}"
             )
+        if code == PTPResponseCode.DeviceBusy:
+            raise CameraBusyError(
+                f"GetDevicePropValue(0xD185) failed: 0x{code:04X}"
+            )
         if code != PTPResponseCode.OK:
             raise IOError(f"GetDevicePropValue(0xD185) failed: 0x{code:04X}")
 
@@ -528,6 +550,10 @@ class FujiCamera:
             profile
         )
 
+        if code == PTPResponseCode.DeviceBusy:
+            raise CameraBusyError(
+                f"SetDevicePropValue(0xD185) failed: 0x{code:04X}"
+            )
         if code != PTPResponseCode.OK:
             raise IOError(f"SetDevicePropValue(0xD185) failed: 0x{code:04X}")
 
@@ -539,6 +565,10 @@ class FujiCamera:
         full_resolution=True renders at the profile's ImageSize/ImageQuality,
         False renders a small preview.
         """
+        # Snapshot the existing objects so wait_for_result() can't pick an
+        # output left over from an earlier or abandoned conversion.
+        self._handles_before_trigger = set(self.list_object_handles())
+
         print("[*] Triggering RAW conversion...")
 
         # D183: 1 = full render, 0 = preview
@@ -555,9 +585,60 @@ class FujiCamera:
 
         print("[+] Conversion started")
 
+    def list_object_handles(self) -> List[int]:
+        """Handles of all objects on the camera (GetObjectHandles)."""
+        # storage_id=all, format=any, parent=0
+        code, params, data = self.send_command(
+            PTPOperation.GetObjectHandles,
+            [0xFFFFFFFF, 0x0000, 0x00000000]
+        )
+        if code != PTPResponseCode.OK:
+            raise IOError(f"GetObjectHandles failed: 0x{code:04X}")
+        if len(data) < 4:
+            return []
+        count = min(struct.unpack_from('<I', data, 0)[0], (len(data) - 4) // 4)
+        return list(struct.unpack_from(f'<{count}I', data, 4))
+
+    def get_object_info(self, handle: int) -> Tuple[int, str]:
+        """ObjectFormat and filename of an object (GetObjectInfo)."""
+        code, params, data = self.send_command(
+            PTPOperation.GetObjectInfo,
+            [handle]
+        )
+        if code != PTPResponseCode.OK or len(data) <= OBJECT_INFO_FILENAME_OFFSET:
+            raise IOError(f"GetObjectInfo(0x{handle:08X}) failed: 0x{code:04X}")
+        object_format = struct.unpack_from('<H', data, 4)[0]
+        chars = data[OBJECT_INFO_FILENAME_OFFSET]
+        start = OBJECT_INFO_FILENAME_OFFSET + 1
+        filename = data[start:start + 2 * chars].decode('utf-16-le', 'replace')
+        return object_format, filename.rstrip('\0')
+
+    def clear_leftover_outputs(self) -> List[str]:
+        """
+        Delete conversion outputs an earlier run left on the camera.
+
+        Only objects whose format is in CONVERSION_OUTPUT_FORMATS are deleted;
+        anything else is reported and kept. Returns the deleted filenames.
+        """
+        deleted = []
+        for handle in self.list_object_handles():
+            object_format, filename = self.get_object_info(handle)
+            if object_format not in CONVERSION_OUTPUT_FORMATS:
+                print(f"[!] Keeping {filename or hex(handle)}: format "
+                      f"0x{object_format:04X} is not a conversion output")
+                continue
+            code, _, _ = self.send_command(PTPOperation.DeleteObject, [handle])
+            if code != PTPResponseCode.OK:
+                raise IOError(f"DeleteObject(0x{handle:08X}) failed: 0x{code:04X}")
+            deleted.append(filename)
+        return deleted
+
     def wait_for_result(self, timeout: int = 30, thumbnail: bool = False) -> bytes:
         """
         Poll for converted JPEG and download it
+
+        Only an object that appeared since trigger_conversion() counts as the
+        result, so a leftover from an earlier conversion is never returned.
 
         Args:
             timeout: Maximum time to wait in seconds
@@ -572,58 +653,49 @@ class FujiCamera:
         start_time = time.time()
 
         while time.time() - start_time < timeout:
-            # GetObjectHandles (storage_id=-1, format=0, parent=0)
-            code, params, data = self.send_command(
-                PTPOperation.GetObjectHandles,
-                [0xFFFFFFFF, 0x0000, 0x00000000]
-            )
+            new_handles = [handle for handle in self.list_object_handles()
+                           if handle not in self._handles_before_trigger]
+            if not new_handles:
+                time.sleep(0.05)
+                continue
 
-            if code != PTPResponseCode.OK:
-                raise IOError(f"GetObjectHandles failed: 0x{code:04X}")
+            handle = new_handles[0]
+            print(f"[+] Conversion complete! (handle=0x{handle:08X})")
 
-            # Parse object handles from data
-            if len(data) >= 4:
-                num_handles = struct.unpack('<I', data[:4])[0]
-
-                if num_handles > 0:
-                    # Extract first handle
-                    handle = struct.unpack('<I', data[4:8])[0]
-
-                    print(f"[+] Conversion complete! (handle=0x{handle:08X})")
-
+            jpeg_data = b''
+            if thumbnail:
+                print("[*] Downloading thumbnail...")
+                code, params, jpeg_data = self.send_command(
+                    PTPOperation.GetThumb,
+                    [handle]
+                )
+                if code != PTPResponseCode.OK or not jpeg_data:
+                    print(f"[!] GetThumb refused (0x{code:04X}), "
+                          "falling back to full download")
                     jpeg_data = b''
-                    if thumbnail:
-                        print("[*] Downloading thumbnail...")
-                        code, params, jpeg_data = self.send_command(
-                            PTPOperation.GetThumb,
-                            [handle]
-                        )
-                        if code != PTPResponseCode.OK or not jpeg_data:
-                            print(f"[!] GetThumb refused (0x{code:04X}), "
-                                  "falling back to full download")
-                            jpeg_data = b''
 
-                    if not jpeg_data:
-                        print("[*] Downloading JPEG...")
-                        code, params, jpeg_data = self.send_command(
-                            PTPOperation.GetObject,
-                            [handle]
-                        )
+            if not jpeg_data:
+                print("[*] Downloading JPEG...")
+                code, params, jpeg_data = self.send_command(
+                    PTPOperation.GetObject,
+                    [handle]
+                )
 
-                        if code != PTPResponseCode.OK:
-                            raise IOError(f"GetObject failed: 0x{code:04X}")
+                if code != PTPResponseCode.OK:
+                    raise IOError(f"GetObject failed: 0x{code:04X}")
 
-                    print(f"[+] Downloaded {len(jpeg_data)} bytes ({len(jpeg_data) / 1024 / 1024:.1f} MB)")
+            print(f"[+] Downloaded {len(jpeg_data)} bytes ({len(jpeg_data) / 1024 / 1024:.1f} MB)")
 
-                    # Delete temp object
-                    print("[*] Cleaning up temporary object...")
-                    code, _, _ = self.send_command(
-                        PTPOperation.DeleteObject,
-                        [handle]
-                    )
+            # Delete temp object
+            print("[*] Cleaning up temporary object...")
+            code, _, _ = self.send_command(
+                PTPOperation.DeleteObject,
+                [handle]
+            )
+            if code != PTPResponseCode.OK:
+                print(f"[!] DeleteObject refused (0x{code:04X}); the output "
+                      "stays on the camera")
 
-                    return jpeg_data
-
-            time.sleep(0.05)
+            return jpeg_data
 
         raise TimeoutError(f"Conversion timeout after {timeout} seconds")
