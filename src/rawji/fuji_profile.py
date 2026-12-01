@@ -14,7 +14,7 @@ Based on: docs/fudge/lib/fp/src/d185.c and docs/fudge/lib/fp/src/fp.h
 import struct
 from typing import Dict, Optional
 
-from .fuji_enums import FileType
+from .fuji_enums import FileType, LensModulationOpt
 
 _FILE_TYPE_CODES = {int(member) for member in FileType}
 
@@ -207,7 +207,7 @@ def create_profile_from_camera(
         'Color': 0,
         'Sharpness': 0,
         'NoiseReduction': 0,
-        'LensModulationOpt': 0,
+        'LensModulationOpt': int(LensModulationOpt.On),  # 0 renders as Off
         'ColorSpace': 0,
         'BlackImageTone': 0,
         'SmoothSkinEffect': 0,
