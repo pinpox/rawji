@@ -441,18 +441,41 @@ def validate_color_temp(value: int) -> int:
     return value
 
 
-# The camera honors ONLY these exact Kelvin presets for Temperature WB; any
-# other value falls back to the coolest.
+# Bodies limited to Temperature WB presets honor ONLY these exact Kelvin
+# values; any other value falls back to the coolest (measured on X-T30).
 WB_KELVIN_PRESETS = (
     2500, 2550, 2650, 2700, 2800, 2850, 2950, 3000, 3100, 3200, 3300,
     3400, 3600, 3700, 3800, 4000, 4200, 4300, 4500, 4800, 5000, 5300,
     5600, 5900, 6300, 6700, 7100, 7700, 8300, 9100, 10000,
 )
 
+# Models whose Temperature WB takes any value from 2500 to 10000 K in 10 K
+# steps: WBColorTemp type "Std2" in X RAW Studio's capability table
+# (XRFC.DAT, decoded by fujifilm-ptp-recipes). Every other model, and an
+# unknown one, gets the presets, which all bodies honor. Names are
+# normalized with _normalize_model().
+ANY_KELVIN_MODELS = frozenset({
+    'GFX100II', 'GFX100RF', 'GFX100S', 'GFX100SII', 'GFX50SII',
+    'XE4', 'XE5', 'XH2', 'XH2S', 'XM5', 'XPRO3', 'XS10', 'XS20',
+    'XT30II', 'XT30III', 'XT4', 'XT5', 'XT50', 'X100V', 'X100VI',
+})
+
+
+def _normalize_model(model: str) -> str:
+    """'X-T30 II' and 'X-T30II' both become 'XT30II'."""
+    return model.upper().replace('-', '').replace(' ', '')
+
 
 def nearest_color_temp(value: int) -> int:
     """Snap a Kelvin value to the nearest preset the camera honors."""
     return min(WB_KELVIN_PRESETS, key=lambda preset: abs(preset - value))
+
+
+def color_temp_for_model(value: int, model: Optional[str]) -> int:
+    """Kelvin value a camera model honors: 10 K steps or the nearest preset."""
+    if model and _normalize_model(model) in ANY_KELVIN_MODELS:
+        return (value + 5) // 10 * 10
+    return nearest_color_temp(value)
 
 
 # ==============================================================================

@@ -116,8 +116,10 @@ rawji *.RAF converted/ --film-sim=velvia --grain=weak
 - `custom1` / `custom2` / `custom3` - Custom presets measured on the camera
 
 Any preset can be fine-tuned with `--wb-shift-r` and `--wb-shift-b`. The
-manual `temperature` mode honors only the camera's Kelvin presets on
-older bodies, but any value from 2500 to 10000 K on XProcessor5 bodies.
+manual `temperature` mode takes any value from 2500 to 10000 K (in 10 K steps)
+on newer bodies (X-Pro3, X100V, X-T4, X-S10, X-E4, X-T30 II and later, GFX100S
+and later). Older bodies (X-T3, X-T30, X-H1, X100F, …) honor only 31 Kelvin
+presets, so rawji rounds to the nearest one.
 
 ### Parameter Reference
 

@@ -21,7 +21,7 @@ from .fuji_usb import (
     FujiCamera, RafRejectedError, CameraBusyError, raf_camera_model,
 )
 from .fuji_profile import (
-    create_profile_from_camera, validate_params, read_iopcode, is_xprocessor5,
+    create_profile_from_camera, validate_params,
     read_as_shot_dynamic_range,
 )
 from .fuji_enums import (
@@ -29,7 +29,7 @@ from .fuji_enums import (
     GrainEffect, GrainEffectSize, ChromeEffect, ColorChromeBlue,
     LensModulationOpt, DRangePriority,
     FileType, CONTAINER_SUFFIX, detect_container, grain_effect_code,
-    nearest_color_temp, validate_color_temp,
+    color_temp_for_model, validate_color_temp,
 )
 
 
@@ -445,6 +445,9 @@ Requirements:
             if batch:
                 print(f"\n--- [{index + 1}/{len(args.input)}] {input_path.name} ---")
 
+            with input_path.open('rb') as f:
+                raf_model = raf_camera_model(f.read(64))
+
             # Send RAF file first, the camera needs a RAF loaded before it can return a valid profile
             print("[*] Sending RAF file to camera...")
             camera.send_raf(str(input_path))
@@ -453,27 +456,26 @@ Requirements:
             try:
                 original_profile = camera.get_profile()
             except RafRejectedError as e:
-                with input_path.open('rb') as f:
-                    model = raf_camera_model(f.read(64))
                 print(f"\n[-] The camera rejected {input_path.name} ({e}).")
                 print("    It only converts RAFs shot by this same camera "
-                      "body" + (f"; this one was shot on {model}."
-                                if model else ", and this file is not a "
+                      "body" + (f"; this one was shot on {raf_model}."
+                                if raf_model else ", and this file is not a "
                                 "Fujifilm RAF."))
                 return 1
             print(f"[+] Camera returned {len(original_profile)}-byte profile")
 
-            # Pre-XProcessor5 bodies honor only the Kelvin presets and fall
-            # back to the coolest for anything else, so snap to the nearest.
+            # Older models honor only the Kelvin presets and fall back to the
+            # coolest for anything else. The camera only converts its own
+            # RAFs, so the RAF's model is the connected camera's.
             file_changes = changes
             kelvin = changes.get('WBColorTemp')
-            iopcode = read_iopcode(original_profile)
-            if kelvin is not None and not (iopcode and is_xprocessor5(iopcode)):
-                snapped = nearest_color_temp(kelvin)
-                if snapped != kelvin:
-                    print(f"[*] WB Temperature snapped to camera preset: "
-                          f"{kelvin} K -> {snapped} K")
-                file_changes = {**changes, 'WBColorTemp': snapped}
+            if kelvin is not None:
+                honored = color_temp_for_model(kelvin, raf_model)
+                if honored != kelvin:
+                    print(f"[*] WB Temperature {kelvin} K -> {honored} K, "
+                          f"the nearest value {raf_model or 'this camera'} "
+                          "honors")
+                file_changes = {**changes, 'WBColorTemp': honored}
 
             # Rendering above the RAF's own DR comes out with a heavy green
             # cast (X-T30, X-T50), so cap the request at the as-shot DR.

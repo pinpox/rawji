@@ -93,10 +93,6 @@ def read_iopcode(profile: bytes) -> Optional[int]:
     except ValueError:
         return None
 
-def is_xprocessor5(iopcode: int) -> bool:
-    """Whether an IOPCode identifies an XProcessor5 body."""
-    return (iopcode & 0x00FFFF00) == 0x00179500
-
 def read_as_shot_dynamic_range(profile: bytes) -> Optional[int]:
     """
     Dynamic range (100/200/400) the camera reports for the loaded RAF.
