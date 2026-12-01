@@ -17,7 +17,9 @@ import sys
 import argparse
 from pathlib import Path
 
-from .fuji_usb import FujiCamera, RafRejectedError, raf_camera_model
+from .fuji_usb import (
+    FujiCamera, RafRejectedError, CameraBusyError, raf_camera_model,
+)
 from .fuji_profile import (
     create_profile_from_camera, validate_params, read_iopcode, is_xprocessor5,
     read_as_shot_dynamic_range,
@@ -156,6 +158,12 @@ Requirements:
         help='Render a preview and download only its thumbnail'
     )
     parser.add_argument(
+        '--clear-leftovers',
+        action='store_true',
+        help='First delete conversion outputs an interrupted run left on '
+             'the camera (they make it answer "busy", 0x2019)'
+    )
+    parser.add_argument(
         '--file-type',
         type=str,
         choices=FileType.names(),
@@ -288,6 +296,11 @@ Requirements:
         return 1
 
     try:
+        if args.clear_leftovers:
+            cleared = camera.clear_leftover_outputs()
+            print(f"[+] Cleared {len(cleared)} leftover output(s)"
+                  + (f": {', '.join(cleared)}" if cleared else ""))
+
         # Build parameter changes dictionary
         changes = {}
 
@@ -523,6 +536,14 @@ Requirements:
         print("=" * 70)
 
         return 0
+
+    except CameraBusyError as e:
+        print(f"\n[-] The camera is busy ({e}).")
+        print("    An output left on the camera by an earlier, interrupted "
+              "conversion blocks new ones.\n"
+              "    Run again with --clear-leftovers; if the camera stays "
+              "busy, power-cycle it.")
+        return 1
 
     except KeyboardInterrupt:
         print("\n\n[!] Interrupted by user")
