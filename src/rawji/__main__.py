@@ -20,6 +20,7 @@ from pathlib import Path
 from .fuji_usb import FujiCamera, RafRejectedError, raf_camera_model
 from .fuji_profile import (
     create_profile_from_camera, validate_params, read_iopcode, is_xprocessor5,
+    read_as_shot_dynamic_range,
 )
 from .fuji_enums import (
     FilmSimulation, WhiteBalance, DynamicRange,
@@ -460,6 +461,17 @@ Requirements:
                     print(f"[*] WB Temperature snapped to camera preset: "
                           f"{kelvin} K -> {snapped} K")
                 file_changes = {**changes, 'WBColorTemp': snapped}
+
+            # Rendering above the RAF's own DR comes out with a heavy green
+            # cast (X-T30, X-T50), so cap the request at the as-shot DR.
+            requested_dr = file_changes.get('DynamicRange')
+            as_shot_dr = read_as_shot_dynamic_range(original_profile)
+            if (requested_dr is not None and as_shot_dr is not None
+                    and requested_dr > as_shot_dr):
+                print(f"[!] DR{requested_dr} is above the RAF's as-shot "
+                      f"DR{as_shot_dr}, which renders with a green cast; "
+                      f"using DR{as_shot_dr}")
+                file_changes = {**file_changes, 'DynamicRange': as_shot_dr}
 
             # Create 628-byte standard format profile
             # This works for ALL cameras including X-T30!
