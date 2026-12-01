@@ -97,6 +97,21 @@ def is_xprocessor5(iopcode: int) -> bool:
     """Whether an IOPCode identifies an XProcessor5 body."""
     return (iopcode & 0x00FFFF00) == 0x00179500
 
+def read_as_shot_dynamic_range(profile: bytes) -> Optional[int]:
+    """
+    Dynamic range (100/200/400) the camera reports for the loaded RAF.
+
+    The DynamicRange slot sits at the same offset in every body's profile
+    (fujifilm-ptp-reference, ch. 6); a DR Auto shot reports the DR the
+    camera chose. Returns None if the slot is missing or holds anything else.
+    """
+    index = PARAM_INDEX['DynamicRange']
+    offset = PROFILE_PARAMS_OFFSET + index * 4
+    if len(profile) < offset + 4 or struct.unpack_from('<H', profile, 0)[0] <= index:
+        return None
+    value = struct.unpack_from('<i', profile, offset)[0]
+    return value if value in (100, 200, 400) else None
+
 # ==============================================================================
 # Profile Parameter Indices (Standard Format)
 # ==============================================================================

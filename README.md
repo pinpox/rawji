@@ -13,7 +13,7 @@ exposure, tone curve, and more!
 - **All Film Simulations** - Provia, Velvia, Acros, Classic Chrome, Eterna, and more
 - **Complete Tone Control** - Sharpness, Highlights, Shadows, Color/Saturation
 - **Exposure Adjustment** - -2.0 to +3.0 EV in 1/3 stops (honored range)
-- **Dynamic Range** - DR100, DR200, DR400
+- **Dynamic Range** - DR100, DR200, DR400, up to the DR the photo was shot with
 - **White Balance** - Full control including temperature and RGB shift
 
 ## GUI
@@ -136,7 +136,7 @@ older bodies, but any value from 2500 to 10000 K on XProcessor5 bodies.
 | `--color-chrome`  | off/weak/strong   | Color chrome effect           |
 | `--color-chrome-blue` | off/weak/strong | Color chrome FX blue        |
 | `--smooth-skin`   | off/weak/strong   | Smooth skin effect            |
-| `--dynamic-range` | 100/200/400       | Dynamic range setting         |
+| `--dynamic-range` | 100/200/400       | Dynamic range, max as-shot DR |
 | `--d-range-priority` | off/weak/strong | D-Range Priority             |
 | `--lens-modulation` | on/off           | Lens Modulation Optimizer    |
 | `--white-balance` | See above         | White balance mode            |
