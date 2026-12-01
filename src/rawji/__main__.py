@@ -20,6 +20,7 @@ from pathlib import Path
 from .fuji_usb import FujiCamera
 from .fuji_profile import (
     create_profile_from_camera, validate_params, read_iopcode, is_xprocessor5,
+    dump_profile,
 )
 from .fuji_enums import (
     FilmSimulation, WhiteBalance, DynamicRange,
@@ -423,7 +424,7 @@ Requirements:
             print(f"[-] Parameter validation failed: {e}")
             return 1
 
-        if batch:
+        if batch and not args.dump_profile:
             args.output.mkdir(parents=True, exist_ok=True)
 
         total_bytes = 0
@@ -438,6 +439,10 @@ Requirements:
             # Get current profile from camera
             original_profile = camera.get_profile()
             print(f"[+] Camera returned {len(original_profile)}-byte profile")
+
+            if args.dump_profile:
+                print(dump_profile(original_profile))
+                continue
 
             # Pre-XProcessor5 bodies honor only the Kelvin presets and fall
             # back to the coolest for anything else, so snap to the nearest.
@@ -490,6 +495,9 @@ Requirements:
             print(f"[*] Saving to {output_path}...")
             output_path.write_bytes(jpeg_data)
             total_bytes += len(jpeg_data)
+
+        if args.dump_profile:
+            return 0
 
         # Success!
         print("\n" + "=" * 70)

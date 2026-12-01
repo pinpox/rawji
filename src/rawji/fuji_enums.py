@@ -498,47 +498,6 @@ PROFILE_PARAM_INDEX = {
     'HDR': 28,
 }
 
-# X-T30 specific parameter mapping (605 bytes, offset 0x1D4)
-# The X-T30 uses a different layout with 24 parameters (indices 0-10 are always zero).
-# Values are stored in BYTE 1 of the 32-bit value (not the full 32 bits).
-#
-# IMPORTANT: The X-T30 profile has LIMITED parameter support!
-# Only the parameters below are confirmed to work. Other tone parameters
-# (Sharpness, Highlight, Shadow, Color/Saturation, Noise Reduction) are
-# READ from the RAF file's EXIF metadata, NOT from the d185 profile.
-#
-# Discovered through systematic reverse engineering and testing.
-
-PROFILE_PARAM_INDEX_XT30 = {
-    # Indices 0-10: Always zero (reserved/unused)
-    # Indices 11-17: Unknown/untested
-    'unknown_11': 11,          # Byte 1: 0x02 (no visible effect in testing)
-    'unknown_12': 12,          # Byte 1: 0x07 (no visible effect in testing)
-
-    # CONFIRMED WORKING PARAMETERS:
-    'ImageSize': 13,           # Byte 1: 0x01-0x09 (3:2/16:9/1:1 in S/M/L sizes)
-    'unknown_14': 14,          # Byte 1: 0x02 (no visible effect)
-    'unknown_15': 15,          # Byte 1: 0x00 (no visible effect)
-    'unknown_16': 16,          # Byte 1: 0xC8 (no visible effect)
-    'unknown_17': 17,          # Byte 1: 0x00 (no visible effect)
-    'FilmSimulation': 18,      # Byte 1: 0x01-0x11 (all film modes) ✓ CONFIRMED
-    'GrainEffect': 19,         # Byte 1: 0x00=Off, 0x01-0x03=Weak/Strong ✓ CONFIRMED
-    'ColorChromeEffect': 20,   # Byte 1: 0x00=Off, 0x01-0x03=Weak/Strong ✓ CONFIRMED
-    'unknown_21': 21,          # Byte 1: 0x01 (affects ColorChromeEffect)
-    'unknown_22': 22,          # Byte 1: 0x00 (no visible effect)
-    'unknown_23': 23,          # Byte 1: 0x02 (no visible effect)
-
-    # NOT IN PROFILE - These are read from RAF EXIF, cannot be modified:
-    # - Sharpness
-    # - HighlightTone
-    # - ShadowTone
-    # - Color/Saturation
-    # - NoiseReduction
-    # - WhiteBalance (may be in profile but not at tested indices)
-    # - DynamicRange (may be in profile but not at tested indices)
-    # - Quality (may be in profile but not at tested indices)
-}
-
 
 # ==============================================================================
 # USB Device IDs

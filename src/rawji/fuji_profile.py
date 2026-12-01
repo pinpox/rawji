@@ -154,8 +154,12 @@ def create_profile_from_camera(
     """
     Create 628-byte standard format profile from camera's profile + changes
 
+    Slots the camera's profile carries keep their as-shot values; the
+    defaults below only fill slots it lacks (or all of them for an empty
+    profile).
+
     Args:
-        camera_profile: Original profile from camera (for extracting base values)
+        camera_profile: Profile the camera returned for the loaded RAF
         changes: Parameter changes (user-friendly values, will be encoded)
         iopcode: Camera IOPCode (default: FF159502 for X-T30)
 
@@ -185,7 +189,8 @@ def create_profile_from_camera(
         profile[offset] = 0
         offset += 1
 
-    # Default parameter values (from get_prop() in d185.c)
+    # Fallback values (encoded) for slots the camera's profile lacks
+    # (from get_prop() in d185.c)
     default_params = {
         'ShootingCondition': 0x2,
         'FileType': 0x7,
@@ -206,7 +211,7 @@ def create_profile_from_camera(
         'ShadowTone': 0,
         'Color': 0,
         'Sharpness': 0,
-        'NoiseReduction': 0,
+        'NoiseReduction': encode_noise_reduction(0),
         'LensModulationOpt': int(LensModulationOpt.On),  # 0 renders as Off
         'ColorSpace': 0,
         'BlackImageTone': 0,
@@ -218,21 +223,23 @@ def create_profile_from_camera(
         'Reserved28': 0,
     }
 
-    # Apply changes
-    params = default_params.copy()
-    params.update(changes)
-
-    # Encode tone parameters (multiply by 10)
-    for param_name in TONE_PARAMS:
-        if param_name in params:
-            value = params[param_name]
-            params[param_name] = encode_tone_value(value)
-
-    # NoiseReduction uses its own code table (not *10)
-    if 'NoiseReduction' in params:
-        params['NoiseReduction'] = encode_noise_reduction(
-            params['NoiseReduction']
+    # Encode the user's changes: tone parameters *10, NoiseReduction via
+    # its own code table. As-shot values are already encoded.
+    encoded_changes = dict(changes)
+    for param_name in TONE_PARAMS & encoded_changes.keys():
+        encoded_changes[param_name] = encode_tone_value(
+            encoded_changes[param_name]
         )
+    if 'NoiseReduction' in encoded_changes:
+        encoded_changes['NoiseReduction'] = encode_noise_reduction(
+            encoded_changes['NoiseReduction']
+        )
+
+    params = {
+        **default_params,
+        **read_raw_params(camera_profile),
+        **encoded_changes,
+    }
 
     # Write parameters at offset 0x201
     for i in range(NUM_PARAMS):
@@ -290,46 +297,40 @@ def create_profile_simple(
 # Profile Parsing
 # ==============================================================================
 
+def read_raw_params(data: bytes) -> Dict[str, int]:
+    """
+    Read the encoded (signed) parameter values a camera profile carries.
+
+    Every body uses the standard layout at offset 0x201; they differ only
+    in how many slots they carry (X-T30: 605 bytes, header says 24 props
+    but only 23 fit). Missing slots are left out. An empty or truncated
+    profile yields {}.
+    """
+    if len(data) < 2:
+        return {}
+    n_props = struct.unpack_from('<H', data, 0)[0]
+    available = max(0, (len(data) - PROFILE_PARAMS_OFFSET) // 4)
+    params = {}
+    for i in range(min(n_props, available, NUM_PARAMS)):
+        params[INDEX_TO_PARAM[i]] = struct.unpack_from(
+            '<i', data, PROFILE_PARAMS_OFFSET + i*4
+        )[0]
+    return params
+
+
 def parse_profile(data: bytes) -> Dict[str, int]:
     """
     Parse d185 binary profile
 
     Returns user-friendly values (tone params decoded from *10 encoding)
     """
-    if len(data) < PROFILE_PARAMS_OFFSET + NUM_PARAMS * 4:
-        # Try parsing X-T30 605-byte format
-        return _parse_xt30_format(data)
-
-    params = {}
-
-    # Read parameters at offset 0x201
-    for i in range(NUM_PARAMS):
-        param_name = INDEX_TO_PARAM[i]
-        value = struct.unpack_from('<I', data, PROFILE_PARAMS_OFFSET + i*4)[0]
-
-        # Convert to signed if negative
-        if value > 0x7FFFFFFF:
-            value = value - 0x100000000
-
-        # Decode tone parameters
-        if param_name in TONE_PARAMS:
-            value = decode_tone_value(value)
-        elif param_name == 'NoiseReduction':
-            value = decode_noise_reduction(value)
-
-        params[param_name] = value
-
-    return params
-
-
-def _parse_xt30_format(data: bytes) -> Dict[str, int]:
-    """Parse X-T30 605-byte native format (for reading camera's profile)"""
-    # X-T30 format uses offset 0x1D4 (468) with byte 1 encoding
-    # But we won't modify this - we'll convert to standard format instead
-    params = {}
-    offset = 0x1D4  # 468
-
-    # Just return minimal parse for now - main tool uses standard format
+    params = read_raw_params(data)
+    for param_name in TONE_PARAMS & params.keys():
+        params[param_name] = decode_tone_value(params[param_name])
+    if 'NoiseReduction' in params:
+        params['NoiseReduction'] = decode_noise_reduction(
+            params['NoiseReduction']
+        )
     return params
 
 
@@ -390,12 +391,13 @@ def dump_profile(profile: bytes) -> str:
     params = parse_profile(profile)
 
     lines = []
-    lines.append(f"Profile size: {len(profile)} bytes")
+    lines.append(f"Profile size: {len(profile)} bytes, "
+                 f"{len(params)} of {NUM_PARAMS} parameters")
     lines.append("=" * 60)
 
-    for i in range(NUM_PARAMS):
+    for i in range(len(params)):
         param_name = INDEX_TO_PARAM[i]
-        value = params.get(param_name, 0)
+        value = params[param_name]
 
         if param_name == 'FilmSimulation':
             lines.append(f"{i:2d}. {param_name:25s} = 0x{value:02X}")
