@@ -21,7 +21,7 @@ from .fuji_usb import (
     FujiCamera, RafRejectedError, CameraBusyError, raf_camera_model,
 )
 from .fuji_profile import (
-    create_profile_from_camera, validate_params,
+    create_profile_from_camera, validate_params, dump_profile,
     read_as_shot_dynamic_range,
 )
 from .fuji_enums import (
@@ -439,7 +439,7 @@ Requirements:
             print(f"[-] Parameter validation failed: {e}")
             return 1
 
-        if batch:
+        if batch and not args.dump_profile:
             args.output.mkdir(parents=True, exist_ok=True)
 
         total_bytes = 0
@@ -465,6 +465,10 @@ Requirements:
                                 "Fujifilm RAF."))
                 return 1
             print(f"[+] Camera returned {len(original_profile)}-byte profile")
+
+            if args.dump_profile:
+                print(dump_profile(original_profile))
+                continue
 
             # Older models honor only the Kelvin presets and fall back to the
             # coolest for anything else. The camera only converts its own
@@ -529,6 +533,9 @@ Requirements:
             print(f"[*] Saving to {output_path}...")
             output_path.write_bytes(jpeg_data)
             total_bytes += len(jpeg_data)
+
+        if args.dump_profile:
+            return 0
 
         # Success!
         print("\n" + "=" * 70)

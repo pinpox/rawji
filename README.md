@@ -53,12 +53,18 @@ pip install git+https://github.com/pinpox/rawji
 
 ## Usage
 
-Basic Conversion, uses the camera's default settings from when the photo was
-taken:
+Basic conversion:
 
 ```bash
 rawji input.RAF output.jpg
 ```
+
+On bodies with a verified camera profile layout (X-T3, X-T30, X-E5, X100F)
+settings you don't pass keep their as-shot values (film simulation, WB
+shift, tone, …). Other bodies still use fixed defaults (Provia, no WB
+shift, …) until their profile layout is verified;
+`rawji input.RAF out.jpg --dump-profile` prints it, please share the
+output in an issue.
 
 Apply a complete Fujifilm Recipe (Reggie's Portra):
 
@@ -123,33 +129,34 @@ presets, so rawji rounds to the nearest one.
 
 ### Parameter Reference
 
-| Parameter         | Range             | Description                   |
-|-------------------|-------------------|-------------------------------|
-| `--film-sim`      | See above         | Film simulation mode          |
-| `--exposure`      | -2.0 to +3.0      | Exposure bias in EV (1/3 stops) |
-| `--highlights`    | -2 to +4          | Highlight tone adjustment     |
-| `--shadows`       | -2 to +4          | Shadow tone (X-T30: -2 to +4) |
-| `--sharpness`     | -4 to +4          | Sharpness (-4=soft, +4=hard)  |
-| `--color`         | -4 to +4          | Color saturation/intensity    |
-| `--nr`            | -4 to +4          | Noise reduction               |
-| `--clarity`       | -5 to +5          | Clarity (newer bodies only)   |
-| `--grain`         | off/weak/strong   | Film grain effect             |
-| `--grain-size`    | small/large       | Grain size                    |
-| `--color-chrome`  | off/weak/strong   | Color chrome effect           |
-| `--color-chrome-blue` | off/weak/strong | Color chrome FX blue        |
-| `--smooth-skin`   | off/weak/strong   | Smooth skin effect            |
-| `--dynamic-range` | 100/200/400       | Dynamic range, max as-shot DR |
-| `--d-range-priority` | off/weak/strong | D-Range Priority             |
-| `--lens-modulation` | on/off           | Lens Modulation Optimizer    |
-| `--white-balance` | See above         | White balance mode            |
-| `--wb-shift-r`    | -9 to +9          | WB shift, red-cyan axis       |
-| `--wb-shift-b`    | -9 to +9          | WB shift, blue-yellow axis    |
-| `--wb-temp`       | 2500 to 10000 K   | Kelvin (needs `temperature`)  |
-| `--mono-wc`       | ±9 / ±18 (see below) | Mono warm-cool (Monochrome/ACROS sims) |
-| `--mono-mg`       | ±18 (see below)   | Mono magenta-green (Monochrome/ACROS sims) |
-| `--thumbnail`     | flag              | Small fast preview (~40 KB)   |
-| `--file-type`     | jpeg/tiff-8bit/tiff-16bit/heif | Output format    |
-| `--clear-leftovers` | flag            | Delete outputs an interrupted run left on the camera |
+| Parameter             | Range                          | Description                                          |
+|-----------------------|--------------------------------|------------------------------------------------------|
+| `--film-sim`          | See above                      | Film simulation mode                                 |
+| `--exposure`          | -2.0 to +3.0                   | Exposure bias in EV (1/3 stops)                      |
+| `--highlights`        | -2 to +4                       | Highlight tone adjustment                            |
+| `--shadows`           | -2 to +4                       | Shadow tone (X-T30: -2 to +4)                        |
+| `--sharpness`         | -4 to +4                       | Sharpness (-4=soft, +4=hard)                         |
+| `--color`             | -4 to +4                       | Color saturation/intensity                           |
+| `--nr`                | -4 to +4                       | Noise reduction                                      |
+| `--clarity`           | -5 to +5                       | Clarity (newer bodies only)                          |
+| `--grain`             | off/weak/strong                | Film grain effect                                    |
+| `--grain-size`        | small/large                    | Grain size                                           |
+| `--color-chrome`      | off/weak/strong                | Color chrome effect                                  |
+| `--color-chrome-blue` | off/weak/strong                | Color chrome FX blue                                 |
+| `--smooth-skin`       | off/weak/strong                | Smooth skin effect                                   |
+| `--dynamic-range`     | 100/200/400                    | Dynamic range, max as-shot DR                        |
+| `--d-range-priority`  | off/weak/strong                | D-Range Priority                                     |
+| `--lens-modulation`   | on/off                         | Lens Modulation Optimizer                            |
+| `--white-balance`     | See above                      | White balance mode                                   |
+| `--wb-shift-r`        | -9 to +9                       | WB shift, red-cyan axis                              |
+| `--wb-shift-b`        | -9 to +9                       | WB shift, blue-yellow axis                           |
+| `--wb-temp`           | 2500 to 10000 K                | Kelvin (needs `temperature`)                         |
+| `--mono-wc`           | ±9 / ±18 (see below)           | Mono warm-cool (Monochrome/ACROS sims)               |
+| `--mono-mg`           | ±18 (see below)                | Mono magenta-green (Monochrome/ACROS sims)           |
+| `--thumbnail`         | flag                           | Small fast preview (~40 KB)                          |
+| `--file-type`         | jpeg/tiff-8bit/tiff-16bit/heif | Output format                                        |
+| `--clear-leftovers`   | flag                           | Delete outputs an interrupted run left on the camera |
+| `--dump-profile`      | flag                           | Print the camera profile for the RAF, no conversion  |
 
 Monochrome toning (`--mono-wc`, `--mono-mg`) applies to the Monochrome and
 ACROS simulations and their filter variants. The X-T3, X-T30 and GFX100
