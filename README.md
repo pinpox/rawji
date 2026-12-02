@@ -59,11 +59,12 @@ Basic conversion:
 rawji input.RAF output.jpg
 ```
 
-On bodies with a 605-byte camera profile (X-T30) settings you don't pass
-keep their as-shot values (film simulation, WB shift, tone, …). Other
-bodies still use fixed defaults (Provia, no WB shift, …) until their
-profile layout is verified; `rawji input.RAF out.jpg --dump-profile`
-prints it, please share the output in an issue.
+On bodies with a verified camera profile layout (X-T3, X-T30, X-E5, X100F)
+settings you don't pass keep their as-shot values (film simulation, WB
+shift, tone, …). Other bodies still use fixed defaults (Provia, no WB
+shift, …) until their profile layout is verified;
+`rawji input.RAF out.jpg --dump-profile` prints it, please share the
+output in an issue.
 
 Apply a complete Fujifilm Recipe (Reggie's Portra):
 
