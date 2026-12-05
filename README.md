@@ -81,7 +81,7 @@ Basic conversion:
 rawji input.RAF output.jpg
 ```
 
-On bodies with a verified camera profile layout (X-T3, X-T30, X-E5, X100F)
+On bodies with a verified camera profile layout (X-T3, X-T30, X-T5, X-E5, X100F)
 settings you don't pass keep their as-shot values (film simulation, WB
 shift, tone, …). Other bodies still use fixed defaults (Provia, no WB
 shift, …) until their profile layout is verified;
@@ -242,6 +242,7 @@ The entire process takes ~2-5 seconds per image.
 - Fujifilm X-T30
 - Fujifilm X100F
 - Fujifilm X-T3
+- Fujifilm X-T5 (on macOS)
 - Fujifilm X-E5
 
 ## Credits & Acknowledgments
