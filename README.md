@@ -26,7 +26,7 @@ live recipe previews rendered by the camera engine.
 - **Camera**: Fujifilm X-series camera with USB RAW conversion support (X-T20, X-T30, X-T3, X-T4, X-H1, X-Pro3, etc.)
 - **Python**: 3.7 or newer
 - **PyUSB**: USB library for Python
-- **Operating System**: Linux (tested), macOS (should work), Windows (untested)
+- **Operating System**: Linux (tested), macOS (tested, see [macOS](#macos)), Windows (untested)
 
 ## Installation
 
@@ -40,6 +40,28 @@ With pip:
 
 ```bash
 pip install git+https://github.com/pinpox/rawji
+```
+
+### macOS
+
+Install libusb with Homebrew. On Apple Silicon it lands in
+`/opt/homebrew/lib`, which pyusb before 1.3.0 only searches when Python
+itself comes from Homebrew. With another Python (Xcode Command Line Tools,
+python.org, …) and an older pyusb, rawji fails with `NoBackendError`: use
+pyusb 1.3.0 or newer (needs Python 3.9) or set
+`DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`.
+
+```bash
+brew install libusb
+pip install git+https://github.com/pinpox/rawji
+```
+
+macOS's `ptpcamerad` claims the camera as soon as it is connected, and
+rawji then fails with "Access denied". Stop it right before each run; it
+restarts on its own:
+
+```bash
+killall -9 ptpcamerad; rawji input.RAF output.jpg
 ```
 
 ## Camera Setup
