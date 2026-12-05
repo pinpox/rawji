@@ -26,7 +26,7 @@ live recipe previews rendered by the camera engine.
 - **Camera**: Fujifilm X-series camera with USB RAW conversion support (X-T20, X-T30, X-T3, X-T4, X-H1, X-Pro3, etc.)
 - **Python**: 3.7 or newer
 - **PyUSB**: USB library for Python
-- **Operating System**: Linux (tested), macOS (should work), Windows (untested)
+- **Operating System**: Linux (tested), macOS (tested, see [macOS](#macos)), Windows (untested)
 
 ## Installation
 
@@ -40,6 +40,28 @@ With pip:
 
 ```bash
 pip install git+https://github.com/pinpox/rawji
+```
+
+### macOS
+
+Install libusb with Homebrew. On Apple Silicon it lands in
+`/opt/homebrew/lib`, which pyusb before 1.3.0 only searches when Python
+itself comes from Homebrew. With another Python (Xcode Command Line Tools,
+python.org, …) and an older pyusb, rawji fails with `NoBackendError`: use
+pyusb 1.3.0 or newer (needs Python 3.9) or set
+`DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`.
+
+```bash
+brew install libusb
+pip install git+https://github.com/pinpox/rawji
+```
+
+macOS's `ptpcamerad` claims the camera as soon as it is connected, and
+rawji then fails with "Access denied". Stop it right before each run; it
+restarts on its own:
+
+```bash
+killall -9 ptpcamerad; rawji input.RAF output.jpg
 ```
 
 ## Camera Setup
@@ -59,7 +81,7 @@ Basic conversion:
 rawji input.RAF output.jpg
 ```
 
-On bodies with a verified camera profile layout (X-T3, X-T30, X-E5, X100F)
+On bodies with a verified camera profile layout (X-T3, X-T30, X-T5, X-E5, X100F)
 settings you don't pass keep their as-shot values (film simulation, WB
 shift, tone, …). Other bodies still use fixed defaults (Provia, no WB
 shift, …) until their profile layout is verified;
@@ -147,6 +169,7 @@ presets, so rawji rounds to the nearest one.
 | `--dynamic-range`     | 100/200/400                    | Dynamic range, max as-shot DR                        |
 | `--d-range-priority`  | off/weak/strong                | D-Range Priority                                     |
 | `--lens-modulation`   | on/off                         | Lens Modulation Optimizer                            |
+| `--tele-converter`    | on/off                         | Digital Tele-Converter (see below)                   |
 | `--white-balance`     | See above                      | White balance mode                                   |
 | `--wb-shift-r`        | -9 to +9                       | WB shift, red-cyan axis                              |
 | `--wb-shift-b`        | -9 to +9                       | WB shift, blue-yellow axis                           |
@@ -164,6 +187,11 @@ ACROS simulations and their filter variants. The X-T3, X-T30 and GFX100
 X100V, X-T4, X-S10 and later bodies have both axes, from -18 to +18 where
 tested (X-T50, X-H2, X-S10, GFX100S); the later GFX models also have both
 axes ([fujifilm-ptp-reference](https://github.com/zgrimz/fujifilm-ptp-reference/blob/main/docs/03-encodings.md#0xd193--0xd194-monochromatic-color)).
+
+`--tele-converter` turns the Digital Tele-Converter crop a photo was shot
+with on or off. The factor (1.4x or 2x) is fixed when shooting, so `off`
+restores the full frame but a different factor can't be chosen. Verified on
+the X-T5.
 
 If a conversion is interrupted (Ctrl-C, timeout, crash), its output can stay
 on the camera and make it answer every new conversion with "busy" (`0x2019`),
@@ -220,6 +248,7 @@ The entire process takes ~2-5 seconds per image.
 - Fujifilm X-T30
 - Fujifilm X100F
 - Fujifilm X-T3
+- Fujifilm X-T5 (on macOS)
 - Fujifilm X-E5
 
 ## Credits & Acknowledgments

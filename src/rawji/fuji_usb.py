@@ -10,6 +10,7 @@ Based on:
 """
 
 import struct
+import sys
 import time
 import usb.core
 import usb.util
@@ -195,6 +196,12 @@ class FujiCamera:
             print("[+] USB interface claimed")
         except Exception as e:
             print(f"[-] Failed to claim interface: {e}")
+            if sys.platform == 'darwin':
+                # ptpcamerad (Image Capture) claims every PTP camera as it
+                # connects, and launchd restarts it after it is killed.
+                print("    On macOS, ptpcamerad holds the camera. Run "
+                      "'killall -9 ptpcamerad'\n"
+                      "    right before rawji; it restarts on its own.")
             return False
 
         # Find endpoints
@@ -368,6 +375,9 @@ class FujiCamera:
                 self.send_command(PTPOperation.CloseSession)
             except:
                 pass  # Ignore errors
+            # A new session restarts the transaction IDs: the X-T5 answers
+            # an OpenSession that continues the old count with 0x2006.
+            self.transaction_id = 0
             # Try opening again
             code, params, _ = self.send_command(PTPOperation.OpenSession, [self.session_id])
             if code == PTPResponseCode.OK:
