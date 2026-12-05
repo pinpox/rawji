@@ -154,7 +154,7 @@ PARAM_INDEX = {
     'ColorChromeBlue': 24,
     'MonochromaticColorRG': 25,
     'Clarity': 26,            # *10 encoding
-    'Reserved27': 27,
+    'DigitalTeleConv': 27,    # 1=On (crop as shot), 2=Off
     'Reserved28': 28,
 }
 
@@ -250,7 +250,7 @@ def create_profile_from_camera(
         'ColorChromeBlue': 0,
         'MonochromaticColorRG': 0,
         'Clarity': 0,
-        'Reserved27': 0,
+        'DigitalTeleConv': 0,    # renders as Off
         'Reserved28': 0,
     }
 

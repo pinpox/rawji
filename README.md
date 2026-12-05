@@ -169,6 +169,7 @@ presets, so rawji rounds to the nearest one.
 | `--dynamic-range`     | 100/200/400                    | Dynamic range, max as-shot DR                        |
 | `--d-range-priority`  | off/weak/strong                | D-Range Priority                                     |
 | `--lens-modulation`   | on/off                         | Lens Modulation Optimizer                            |
+| `--tele-converter`    | on/off                         | Digital Tele-Converter (see below)                   |
 | `--white-balance`     | See above                      | White balance mode                                   |
 | `--wb-shift-r`        | -9 to +9                       | WB shift, red-cyan axis                              |
 | `--wb-shift-b`        | -9 to +9                       | WB shift, blue-yellow axis                           |
@@ -186,6 +187,11 @@ ACROS simulations and their filter variants. The X-T3, X-T30 and GFX100
 X100V, X-T4, X-S10 and later bodies have both axes, from -18 to +18 where
 tested (X-T50, X-H2, X-S10, GFX100S); the later GFX models also have both
 axes ([fujifilm-ptp-reference](https://github.com/zgrimz/fujifilm-ptp-reference/blob/main/docs/03-encodings.md#0xd193--0xd194-monochromatic-color)).
+
+`--tele-converter` turns the Digital Tele-Converter crop a photo was shot
+with on or off. The factor (1.4x or 2x) is fixed when shooting, so `off`
+restores the full frame but a different factor can't be chosen. Verified on
+the X-T5.
 
 If a conversion is interrupted (Ctrl-C, timeout, crash), its output can stay
 on the camera and make it answer every new conversion with "busy" (`0x2019`),

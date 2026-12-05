@@ -329,6 +329,27 @@ class LensModulationOpt(IntEnum):
         return cls[name.capitalize()]
 
 
+class DigitalTeleConv(IntEnum):
+    """Digital Tele-Converter.
+
+    Verified on an X-T5: On renders the crop the RAF was shot with (the
+    factor is fixed when shooting; X RAW Studio offers only on/off), any
+    other value renders the full frame.
+    """
+    On = 0x1
+    Off = 0x2
+
+    @classmethod
+    def names(cls):
+        """Return list of Digital Tele-Converter names for argparse choices"""
+        return [name.lower() for name in cls.__members__.keys()]
+
+    @classmethod
+    def from_name(cls, name: str):
+        """Convert CLI name to enum value"""
+        return cls[name.capitalize()]
+
+
 class DRangePriority(IntEnum):
     """D-Range Priority."""
     Off = 0x0
