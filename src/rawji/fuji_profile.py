@@ -28,11 +28,12 @@ PROFILE_PARAMS_OFFSET = 0x201  # Standard format offset (513)
 DEFAULT_IOPCODE = "FF159502"  # X-T30; used when the camera's isn't readable
 
 # Profile sizes whose slot order is verified to match PARAM_INDEX, so the
-# as-shot values can be reused (601: X100F, 605: X-T3/X-T30, 629: X-E5).
+# as-shot values can be reused (601: X100F, 605: X-T3/X-T30, 625: X-T5,
+# 629: X-E5).
 # Other bodies may return a different order (cf. fudge's fp.h layout in
 # fuji_enums.PROFILE_PARAM_INDEX) and keep the fixed defaults until a dump
 # from one confirms the layout.
-AS_SHOT_PROFILE_SIZES = {601, 605, 629}
+AS_SHOT_PROFILE_SIZES = {601, 605, 625, 629}
 
 # Parameter value encoding (from fp.h)
 # Tone parameters use value * 10 encoding:
@@ -153,7 +154,7 @@ PARAM_INDEX = {
     'ColorChromeBlue': 24,
     'MonochromaticColorRG': 25,
     'Clarity': 26,            # *10 encoding
-    'Reserved27': 27,
+    'DigitalTeleConv': 27,    # 1=On (crop as shot), 2=Off
     'Reserved28': 28,
 }
 
@@ -249,7 +250,7 @@ def create_profile_from_camera(
         'ColorChromeBlue': 0,
         'MonochromaticColorRG': 0,
         'Clarity': 0,
-        'Reserved27': 0,
+        'DigitalTeleConv': 0,    # renders as Off
         'Reserved28': 0,
     }
 

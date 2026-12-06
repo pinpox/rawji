@@ -27,7 +27,7 @@ from .fuji_profile import (
 from .fuji_enums import (
     FilmSimulation, WhiteBalance, DynamicRange,
     GrainEffect, GrainEffectSize, ChromeEffect, ColorChromeBlue,
-    LensModulationOpt, DRangePriority,
+    LensModulationOpt, DRangePriority, DigitalTeleConv,
     FileType, CONTAINER_SUFFIX, detect_container, grain_effect_code,
     color_temp_for_model, validate_color_temp,
 )
@@ -242,6 +242,13 @@ Requirements:
         choices=LensModulationOpt.names(),
         help='Lens Modulation Optimizer (on, off)'
     )
+    parser.add_argument(
+        '--tele-converter',
+        type=str,
+        choices=DigitalTeleConv.names(),
+        help='Digital Tele-Converter (on, off). On renders the crop the '
+             'RAF was shot with; its factor cannot be changed'
+    )
 
     # Debug options
     parser.add_argument(
@@ -417,6 +424,11 @@ Requirements:
             lens = LensModulationOpt.from_name(args.lens_modulation)
             changes['LensModulationOpt'] = int(lens)
             print(f"Lens Modulation Optimizer: {args.lens_modulation}")
+
+        if args.tele_converter:
+            tele = DigitalTeleConv.from_name(args.tele_converter)
+            changes['DigitalTeleConv'] = int(tele)
+            print(f"Digital Tele-Converter: {args.tele_converter}")
 
         if file_type is not None:
             changes['FileType'] = int(file_type)
